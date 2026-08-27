@@ -1,0 +1,133 @@
+# Mosquito Data Dictionary
+
+This document defines the columns used in mosquito-data Excel and CSV
+submissions. Column names must be written exactly as shown.
+
+## General conventions
+
+### One row per observation
+
+Each row represents one taxon and life-stage observation from one sampling
+event. If a sample contains more than one species, use multiple rows with the
+same `sampling_id` and a different `record_id` for each row.
+
+### Blank values and zeroes
+
+- Blank means unknown, unavailable, not recorded, or not applicable.
+- `0` means the quantity was assessed and none were found.
+- Do not enter `0` when a trap failed and no valid count was obtained.
+
+For a successful trap that caught no mosquitoes, use `trap_status = Good`, leave
+`species` blank, and enter `individual_count = 0`.
+
+For a failed trap, describe the failure in `trap_status`, leave `species` blank,
+and leave `individual_count` blank.
+
+### Dates and times
+
+- Dates use `YYYY-MM-DD`, for example `2026-08-17`.
+- Times use the 24-hour clock as `HH:MM`, for example `09:30` or `17:50`.
+- The combined end date and time must not precede the start date and time.
+
+### Geographic coordinates
+
+- Latitude and longitude use decimal degrees in WGS84.
+- Latitude must be between `-90` and `90`.
+- Longitude must be between `-180` and `180`.
+- Excel and European CSV submissions may use decimal commas. The compilation
+  script converts them to decimal points in the combined dataset.
+
+### Counts
+
+- Counts must be whole numbers greater than or equal to zero.
+- For adult records where every individual was categorized by sex and every
+  female by feeding status:
+
+```text
+individual_count = female_count_fed + female_count_unfed + male_count
+```
+
+If sex or feeding status was not assessed completely, leave the relevant count
+fields blank rather than forcing the equation to balance.
+
+## Field definitions
+
+| Column | Type | Value requirement | Definition | Example | Validation or notes |
+|---|---|---|---|---|---|
+| `record_id` | Text | Required | Identifier for the row in the submitted source file. | `1` or `BCN-0001` | Must be unique within the uploaded file. The compilation process creates a separate `global_record_id`. |
+| `trap_method` | Text | Recommended | Method used to operate or collect from the trap. | `BG Trap`, `Vacuum` | Use consistent spelling. `Vacuum` is preferred over `Vaccum`. Confirm a controlled list when the project is ready. |
+| `location_name` | Text | Recommended | Name or code for the broader sampling location or study site. | `SP_BCN` | Use the same value for the same location across submissions. |
+| `country` | Text | Required | Full country name for the sampling location. | `Spain` | Should agree with the ISO3 country folder containing the file. |
+| `province` | Text | Optional | First-level or relevant administrative area containing the sampling location. | `Barcelona` | Use a consistent official name. |
+| `city` | Text | Optional | City, municipality, or locality containing the sampling location. | `Barcelona` | Leave blank when not applicable or unknown. |
+| `postal_code` | Text | Optional | Postal or ZIP code for the sampling location. | `08001` | Store as text so leading zeroes are preserved. |
+| `trap_id` | Text | Recommended | Stable identifier or name for the individual trap or trapping point. | `A_SP_BCN_2` | Use the same identifier whenever the same trap or fixed trapping point is sampled again. |
+| `latitude` | Decimal | Required | Latitude of the trap in decimal degrees, WGS84. | `41.424387` | Must be between `-90` and `90`. |
+| `longitude` | Decimal | Required | Longitude of the trap in decimal degrees, WGS84. | `2.143144` | Must be between `-180` and `180`. |
+| `altitude_m` | Decimal | Optional | Elevation of the trap above mean sea level in metres. | `160` | Numeric value in metres; negative values are possible below sea level. |
+| `trap_type` | Text | Recommended | Physical trap model, configuration, lure, or equipment used. | `BG sentinel + BG lure7` | Distinct from `trap_method`; use consistent equipment names. |
+| `land_use` | Text | Optional | Broad land-use or habitat category at the sampling location. | `Urban habitat` | A controlled vocabulary should be introduced when categories are agreed. |
+| `land_use_detail` | Text | Optional | More specific description of the land-use category. | `Residential garden` | Use when `land_use` alone is insufficient. |
+| `trap_comments` | Text | Optional | Notes about the trap, installation, equipment, or fixed trapping point. | `Trap located under covered terrace` | Do not use for comments specific to one sampling event; use `sampling_comments` instead. |
+| `sampling_id` | Text | Required | Identifier for a single deployment and collection event. | `A_SP_BCN_2_AA1010` | May repeat across rows when one sample contains multiple species. It should identify only one sampling event within the contributing institution. |
+| `start_date` | Date | Recommended | Calendar date when sampling began. | `2023-10-10` | Use `YYYY-MM-DD`. |
+| `start_time` | Time | Recommended | Local time when sampling began. | `10:00` | Use 24-hour `HH:MM`. The time zone is currently inferred from the location and is not stored separately. |
+| `end_date` | Date | Recommended | Calendar date when sampling ended or the trap was collected. | `2023-10-11` | Use `YYYY-MM-DD`; must not precede `start_date`. |
+| `end_time` | Time | Recommended | Local time when sampling ended or the trap was collected. | `10:00` | Use 24-hour `HH:MM`. |
+| `trap_status` | Text | Required | Operational condition of the trap and validity of the resulting sample. | `Good`, `Trap found open - no sample` | Use `Good` only when the trap operated successfully. Failures should be described consistently. |
+| `sampling_comments` | Text | Optional | Notes specific to the sampling event or collected sample. | `1 blood-fed female retained for analysis` | May include unusual conditions, interruptions, or sample-handling notes. |
+| `trapping_effort` | Decimal | Recommended | Amount of sampling effort represented by the event. | `1`, `16` | **Definition pending:** the project must confirm whether this represents days, trap-nights, hours, or another unit. All contributors must use the same agreed unit. |
+| `total_eggs` | Integer | Conditional | Total number of mosquito eggs collected during the sampling event. | `25` | Enter `0` when eggs were assessed and none were found. Leave blank when eggs were not assessed or the field is not applicable. |
+| `species` | Text | Conditional | Scientific name assigned to the observed mosquitoes. | `Aedes albopictus` | Required when `individual_count` is greater than zero and identification reached species level. Use a consistent scientific spelling. Leave blank for a genuine no-catch row. |
+| `individual_count` | Integer | Conditional | Total number of mosquito individuals represented by the row. | `2` | Must be zero or greater. Enter `0` for a successful no-catch event; leave blank when no valid count exists because of failure or missing data. |
+| `lifestage` | Text | Conditional | Life stage of the individuals represented by the row. | `Adult` | Use consistent values such as `Adult`, `Larva`, `Pupa`, or `Egg`. Required when individuals are recorded and the life stage is known. |
+| `female_count_fed` | Integer | Conditional | Number of blood-fed adult females represented by the row. | `1` | Must be zero or greater and must not exceed `individual_count`. Blank means feeding status was not assessed or is not applicable. |
+| `female_count_unfed` | Integer | Conditional | Number of unfed adult females represented by the row. | `2` | Must be zero or greater and must not exceed `individual_count`. Blank means feeding status was not assessed or is not applicable. |
+| `male_count` | Integer | Conditional | Number of adult males represented by the row. | `1` | Must be zero or greater and must not exceed `individual_count`. Blank means sex was not assessed or is not applicable. |
+| `identification_method` | Text | Conditional | Method used to identify the taxon. | `Morphological` | Use consistent terms such as `Morphological`, `Molecular`, or another agreed method. |
+| `institution` | Text | Optional in file | Institution responsible for the submitted record. | `ISGlobal` | If blank, the compilation script fills it from the institution folder in `data/<ISO3>/<institution>/`. A supplied value should agree with that folder. |
+| `classification_comments` | Text or code | Optional | Existing field for notes or codes relating to classification or identification. | `4` | **Definition pending:** current examples contain numeric values such as `1`, `2`, and `4`. The project must document what these values mean and decide whether this is a comments field or a controlled classification code. |
+
+## Fields added during compilation
+
+These fields are not required in uploaded spreadsheets. The compilation script
+adds them to `compiled/mosquito_records.csv`.
+
+| Column | Type | Definition |
+|---|---|---|
+| `source_country_code` | Text | ISO3 country folder from the source path. |
+| `source_institution` | Text | Institution folder from the source path. |
+| `source_file` | Text | Path of the original Excel or CSV submission within `data/`. |
+| `global_record_id` | Text | Identifier generated from the country folder, institution folder, filename, and submitted `record_id`. |
+
+## Current minimum compiler requirements
+
+The compilation script currently checks that every source file contains these
+columns:
+
+```text
+record_id
+sampling_id
+country
+latitude
+longitude
+trap_status
+individual_count
+```
+
+This is only the current technical minimum. Other fields may be scientifically
+required depending on the sampling method and the type of observation.
+
+## Definitions still requiring project decisions
+
+Before enforcing stricter validation, the project should confirm:
+
+1. The unit and precise definition of `trapping_effort`.
+2. Whether `trap_method` and `trap_type` need controlled vocabularies.
+3. The allowed values for `trap_status`, `land_use`, `lifestage`, and
+   `identification_method`.
+4. Whether `classification_comments` is free text or a numeric code and what
+   existing values such as `1`, `2`, and `4` mean.
+5. Whether `location_name`, `trap_id`, and `sampling_id` must be unique only
+   within an institution or globally.
+6. Whether times need an explicit time-zone column for global analysis.
