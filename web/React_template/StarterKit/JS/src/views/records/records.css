@@ -1,0 +1,9 @@
+.bg-records-table td {
+  min-inline-size: 5rem;
+  max-inline-size: 20rem;
+  overflow-wrap: anywhere;
+}
+
+.bg-records-table td[colspan] {
+  text-align: start !important;
+}
