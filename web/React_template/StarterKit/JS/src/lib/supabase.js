@@ -53,17 +53,6 @@ export function getRecordsPage(offset, signal) {
   return query.range(offset, offset + RECORDS_PAGE_SIZE - 1).abortSignal(signal)
 }
 
-// Keep public browsing anonymous even when a contributor is signed in.
-let writer
-
-export function getRecordsWriter() {
-  writer ??= createClient(projectUrl, publishableKey, {
-    db: { schema },
-    auth: { detectSessionInUrl: false, storageKey: 'global-bg-contributor' },
-  })
-  return writer
-}
-
 export function insertRecords(records) {
-  return getRecordsWriter().from(tableName).insert(records, { defaultToNull: false })
+  return supabase.from(tableName).insert(records, { defaultToNull: false })
 }
