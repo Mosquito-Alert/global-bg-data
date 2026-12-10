@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Alert, Button, Card, Col, Form, Row, Table } from 'react-bootstrap'
-import { getRecordsWriter, insertRecords, isGlobalBgTable } from '@/lib/supabase'
+import { insertRecords, isGlobalBgTable } from '@/lib/supabase'
 import { fieldGroups, fieldLabel, fields, normalizeRecord, readImport, validateImport } from './recordInput'
 
 function Messages({ errors, success }) {
@@ -34,7 +34,9 @@ function useSaveRecords() {
       reset()
       setSuccess(records.length === 1 ? '1 record inserted.' : `${records.length} records inserted.`)
     } catch (error) {
-      setErrors([error.message || 'The insert failed.'])
+      setErrors([error.code === '42501'
+        ? 'This Supabase project has not granted this app permission to insert records.'
+        : error.message || 'The insert failed.'])
     } finally {
       setBusy(false)
     }
@@ -158,81 +160,8 @@ function BatchImport() {
   )
 }
 
-function ContributorGate({ batch }) {
-  const { auth } = getRecordsWriter()
-  const [session, setSession] = useState(undefined)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    const { data: { subscription } } = auth.onAuthStateChange((_, nextSession) => setSession(nextSession))
-    return () => subscription.unsubscribe()
-  }, [auth])
-
-  async function authenticate(event) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      const credentials = Object.fromEntries(new FormData(event.currentTarget))
-      const { error: signInError } = await auth.signInWithPassword(credentials)
-      if (signInError) throw signInError
-    } catch (error) {
-      setError(error.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function signOut() {
-    setBusy(true)
-    setError('')
-    try {
-      const { error: signOutError } = await auth.signOut({ scope: 'local' })
-      if (signOutError) throw signOutError
-    } catch (error) {
-      setError(error.message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (session === undefined) return <p role="status">Checking sign-in…</p>
-  return (
-    <>
-      {error && <Alert variant="danger" role="alert">{error}</Alert>}
-      {session ? (
-        <>
-          <div className="d-flex align-items-center gap-3 mb-3">
-            <span>{session.user.email}</span>
-            <Button variant="outline-secondary" size="sm" onClick={signOut} disabled={busy}>Sign out</Button>
-          </div>
-          {session.user.app_metadata?.bg_records_contributor === true ? (
-            batch ? <BatchImport /> : <SingleRecord />
-          ) : <Alert variant="warning">This account needs contributor access to insert records.</Alert>}
-        </>
-      ) : (
-        <Form onSubmit={authenticate} className="col-md-6 col-lg-4">
-          <p>Sign in with your contributor account.</p>
-          <fieldset disabled={busy}>
-            <Form.Group controlId="contributor-email" className="mb-3">
-              <Form.Label>Email</Form.Label>
-              <Form.Control type="email" name="email" autoComplete="username" required />
-            </Form.Group>
-            <Form.Group controlId="contributor-password" className="mb-3">
-              <Form.Label>Password</Form.Label>
-              <Form.Control type="password" name="password" autoComplete="current-password" required />
-            </Form.Group>
-            <Button type="submit">{busy ? 'Signing in…' : 'Sign in'}</Button>
-          </fieldset>
-        </Form>
-      )}
-    </>
-  )
-}
-
 export default function RecordEntry({ batch = false }) {
   return isGlobalBgTable
-    ? <ContributorGate batch={batch} />
+    ? (batch ? <BatchImport /> : <SingleRecord />)
     : <Alert variant="warning">Record entry requires the public.global_bg_records table.</Alert>
 }

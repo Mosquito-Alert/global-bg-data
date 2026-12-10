@@ -23,21 +23,11 @@ If `.env.local` is missing, copy `.env.example` to `.env.local` and fill in the 
 
 The view reads with the Supabase `anon` role. Use an exposed table or view with read access for that role only if those records are intended to be public. A successful request can return zero rows when Row Level Security filters them out. [Supabase Data API permissions](https://supabase.com/docs/guides/database/secure-data)
 
-## Enable contributor inserts
+## Enable inserts without sign-in
 
-The **Add record** and **Import records** pages write directly to `public.global_bg_records`. Public browsing uses the existing anonymous connection. Insert pages use Supabase Auth email and password accounts.
+The **Add record** and **Import records** pages use the anonymous Supabase connection. To test saving records, run [enable-anonymous-inserts.sql](enable-anonymous-inserts.sql) in the SQL Editor of your test project. The table must already have Row Level Security enabled. Anyone with access to that project's public API can submit records while this policy is active, including from outside the web app.
 
-1. In the Supabase SQL Editor, run [enable-record-inserts.sql](enable-record-inserts.sql). It expects Row Level Security to be enabled and keeps the existing read policies in place. Use the actual table behind the Data API for inserts.
-2. Create or select a confirmed email/password account in Supabase Auth. A project administrator must set the account's **app metadata** to include `"bg_records_contributor": true` using the Supabase Auth Admin API or the following SQL. Use the user's UUID from **Authentication → Users**.
-
-   ```sql
-   update auth.users
-   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
-       || '{"bg_records_contributor": true}'::jsonb
-   where id = '<user UUID>';
-   ```
-
-3. Sign in from either insert page. After changing contributor access, sign out and back in to refresh the account's token.
+To turn anonymous inserts off again, run [enable-record-inserts.sql](enable-record-inserts.sql). This restores the contributor-only database policy. Restore the sign-in version of the app if contributors still need to save records.
 
 **Add record** provides fields grouped by sampling, location and trap, and catch and identification. **Import records** includes a downloadable CSV template and accepts comma-separated CSV or the first worksheet of an Excel `.xlsx` file, up to 5 MB. The six required headers are `record_id`, `sampling_id`, `trap_status`, `country`, `latitude`, and `longitude`. Optional headers can be omitted. Keep identifiers and postal codes formatted as text in Excel to preserve leading zeros.
 

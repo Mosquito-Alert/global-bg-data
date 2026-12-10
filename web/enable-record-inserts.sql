@@ -13,6 +13,8 @@ begin
 end
 $$;
 
+drop policy if exists "BG records allow anonymous inserts" on public.global_bg_records;
+
 revoke insert on table public.global_bg_records from public, anon;
 grant insert on table public.global_bg_records to authenticated;
 
