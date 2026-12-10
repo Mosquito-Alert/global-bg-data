@@ -69,22 +69,16 @@ function SingleRecord() {
             <Card.Body>
               <h2 className="h5">{group}</h2>
               <Row className="g-3">
-                {columns.map(([name, type, required]) => (
+                {columns.map(([name, type]) => (
                   <Col md={6} lg={4} key={name}>
                     <Form.Group controlId={name}>
-                      <Form.Label>{fieldLabel(name)}{required && ' *'}</Form.Label>
-                      {type === 'boolean' ? (
-                        <Form.Select name={name} defaultValue="">
-                          <option value="">Unspecified</option>
-                          <option value="true">Yes</option>
-                          <option value="false">No</option>
-                        </Form.Select>
-                      ) : (
-                        <Form.Control name={name} required={required}
-                          type={type === 'decimal' || type === 'integer' ? 'number' : type}
-                          step={type === 'decimal' ? 'any' : undefined}
-                          min={type === 'integer' ? 0 : undefined} />
-                      )}
+                      <Form.Label>{fieldLabel(name)}</Form.Label>
+                      <Form.Control name={name}
+                        type={{ decimal: 'number', integer: 'number', timestamp: 'datetime-local' }[type] || 'text'}
+                        step={{ decimal: 'any', timestamp: '1' }[type]}
+                        min={type === 'integer' ? 0 : undefined}
+                        max={type === 'integer' ? 2147483647 : undefined}
+                        placeholder={type === 'interval' ? 'e.g. 1 day 12 hours' : undefined} />
                     </Form.Group>
                   </Col>
                 ))}
@@ -98,13 +92,15 @@ function SingleRecord() {
   )
 }
 
-const previewColumns = ['record_id', 'sampling_id', 'country', 'start_date', 'species', 'individual_count']
 const csvTemplate = `data:text/csv;charset=utf-8,${encodeURIComponent(fields.map(([name]) => name).join(',') + '\r\n')}`
 
 function BatchImport() {
   const [records, setRecords] = useState([])
   const [reading, setReading] = useState(false)
   const { busy, errors, setErrors, success, setSuccess, save } = useSaveRecords()
+
+  const populatedColumns = new Set(records.flatMap(Object.keys))
+  const previewColumns = fields.map(([name]) => name).filter((name) => populatedColumns.has(name))
 
   async function selectFile(event) {
     const [file] = event.target.files
@@ -129,7 +125,7 @@ function BatchImport() {
     <Card>
       <Card.Body>
         <p>Use the CSV template for column names. Import reads the first worksheet of an Excel file.</p>
-        <p>Required columns are {fields.filter(([, , required]) => required).map(([name]) => name).join(', ')}.</p>
+        <p>All data columns are optional. Supabase generates the record ID.</p>
         <a href={csvTemplate} download="global-bg-records-template.csv">Download CSV template</a>
         <Form.Group controlId="record-file" className="my-3">
           <Form.Label>CSV or Excel file</Form.Label>
@@ -143,8 +139,8 @@ function BatchImport() {
             <Table responsive size="sm">
               <thead><tr>{previewColumns.map((name) => <th key={name} scope="col">{fieldLabel(name)}</th>)}</tr></thead>
               <tbody>
-                {records.slice(0, 10).map((record) => (
-                  <tr key={record.record_id}>
+                {records.slice(0, 10).map((record, index) => (
+                  <tr key={index}>
                     {previewColumns.map((name) => <td key={name}>{record[name]}</td>)}
                   </tr>
                 ))}

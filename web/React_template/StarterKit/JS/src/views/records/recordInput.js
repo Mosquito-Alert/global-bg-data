@@ -1,13 +1,13 @@
 export const fieldGroups = [
   ['Sampling', [
-    ['record_id', 'text', true], ['sampling_id', 'text', true], ['trap_status', 'text', true],
-    ['start_date', 'date'], ['end_date', 'date'], ['trapping_effort', 'decimal'],
+    ['sampling_id', 'text'], ['trap_status', 'text'],
+    ['start_date', 'timestamp'], ['end_date', 'timestamp'], ['trapping_effort', 'interval'],
     ['sampling_comments', 'text'], ['institution', 'text'], ['source', 'text'],
   ]],
   ['Location and trap', [
-    ['country', 'text', true], ['latitude', 'decimal', true], ['longitude', 'decimal', true],
+    ['country', 'text'], ['latitude', 'decimal'], ['longitude', 'decimal'],
     ['location_name', 'text'], ['province', 'text'], ['city', 'text'], ['postal_code', 'text'],
-    ['altitude_m', 'decimal'], ['masked', 'boolean'], ['land_use', 'text'], ['land_use_detail', 'text'],
+    ['altitude_m', 'decimal'], ['masked', 'text'], ['land_use', 'text'], ['land_use_detail', 'text'],
     ['trap_id', 'text'], ['trap_method', 'text'], ['trap_type', 'text'], ['lure_type', 'text'],
     ['trap_comments', 'text'],
   ]],
@@ -22,29 +22,31 @@ export const fieldGroups = [
 export const fields = fieldGroups.flatMap(([, group]) => group)
 export const fieldLabel = (name) => name.replaceAll('_', ' ').replace(/^./, (char) => char.toUpperCase())
 
-function normalizeValue(value, type) {
-  if (type === 'date') {
-    const date = value instanceof Date ? value.toISOString().slice(0, 10) : String(value).trim()
-    const parsed = new Date(date)
-    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(parsed) && parsed.toISOString().slice(0, 10) === date) {
-      return date
+function normalizeTimestamp(value) {
+  const input = value instanceof Date ? value.toISOString().slice(0, -1) : String(value).trim()
+  const match = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?)?$/.exec(input)
+  if (match) {
+    const [, date, hours = '00', minutes = '00', seconds = '00', fraction = ''] = match
+    const parsedDate = new Date(date)
+    if (date >= '0001-01-01' && Number.isFinite(parsedDate.getTime())
+      && parsedDate.toISOString().slice(0, 10) === date && hours < '24' && minutes < '60' && seconds < '60') {
+      return `${date}T${hours}:${minutes}:${seconds}.${fraction.padEnd(6, '0')}`
     }
-    throw new Error('use a valid date in YYYY-MM-DD format.')
   }
-  if (type === 'boolean') {
-    const flag = String(value).trim().toLowerCase()
-    if (flag === 'true' || flag === 'false') return flag === 'true'
-    throw new Error('enter true or false.')
-  }
+  throw new Error('Use YYYY-MM-DD or YYYY-MM-DD HH:MM[:SS] without a time zone.')
+}
+
+function normalizeValue(value, type) {
+  if (type === 'timestamp') return normalizeTimestamp(value)
   const trimmed = String(value).trim()
-  if (type === 'text') return trimmed
+  if (type === 'text' || type === 'interval') return trimmed
 
   const number = Number(trimmed)
   if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed) || !Number.isFinite(number)) {
     throw new Error('enter a number.')
   }
-  if (type === 'integer' && (!Number.isSafeInteger(number) || number < 0)) {
-    throw new Error('enter a nonnegative whole number.')
+  if (type === 'integer' && (!Number.isInteger(number) || number < 0 || number > 2147483647)) {
+    throw new Error('enter a whole number between 0 and 2,147,483,647.')
   }
   return number
 }
@@ -52,12 +54,9 @@ function normalizeValue(value, type) {
 export function normalizeRecord(values) {
   const record = {}
   const errors = []
-  for (const [name, type, required] of fields) {
+  for (const [name, type] of fields) {
     const value = values[name]
-    if (value == null || String(value).trim() === '') {
-      if (required) errors.push(`${fieldLabel(name)} is required.`)
-      continue
-    }
+    if (value == null || String(value).trim() === '') continue
     try {
       record[name] = normalizeValue(value, type)
     } catch (error) {
@@ -73,32 +72,28 @@ export function normalizeRecord(values) {
 export function validateImport(rows) {
   const [header = [], ...dataRows] = rows
   const headers = header.map((value) => String(value ?? '').trim().toLowerCase())
-  const known = new Set(fields.map(([name]) => name))
+  const writable = new Set(fields.map(([name]) => name))
+  const known = new Set([...writable, 'record_id', 'created_at', 'updated_at'])
   const unknown = [...new Set(headers.filter((name) => !known.has(name)))]
   if (unknown.length) {
     throw new Error(`Unrecognized columns: ${unknown.map((name) => name || '(blank)').join(', ')}. Use the CSV template.`)
   }
   if (new Set(headers).size !== headers.length) throw new Error('Column names must be unique.')
-  const missing = fields.filter(([name, , required]) => required && !headers.includes(name))
-  if (missing.length) throw new Error(`Missing required columns: ${missing.map(([name]) => name).join(', ')}.`)
+  const inputColumns = headers.flatMap((name, index) => writable.has(name) ? [[name, index]] : [])
 
   const records = []
   const errors = []
-  const ids = new Set()
   dataRows.forEach((row, index) => {
-    if (!row.some((value) => value != null && String(value).trim() !== '')) return
     const { record, errors: rowErrors } = normalizeRecord(
-      Object.fromEntries(headers.map((name, column) => [name, row[column]])),
+      Object.fromEntries(inputColumns.map(([name, column]) => [name, row[column]])),
     )
     if (row.slice(headers.length).some((value) => value != null && String(value).trim() !== '')) {
       rowErrors.push('Some cells have no column header.')
     }
-    if (record.record_id && ids.has(record.record_id)) rowErrors.push('Record ID is repeated in this file.')
-    if (record.record_id) ids.add(record.record_id)
     errors.push(...rowErrors.map((message) => `Row ${index + 2} — ${message}`))
-    records.push(record)
+    if (Object.keys(record).length) records.push(record)
   })
-  if (!records.length) throw new Error('The file contains no records.')
+  if (!records.length && !errors.length) throw new Error('The file contains no records with data to import.')
   return { records, errors }
 }
 

@@ -54,5 +54,6 @@ export function getRecordsPage(offset, signal) {
 }
 
 export function insertRecords(records) {
-  return supabase.from(tableName).insert(records, { defaultToNull: false })
+  const payload = records.length === 1 ? records[0] : records
+  return supabase.from(tableName).insert(payload, { defaultToNull: false })
 }
